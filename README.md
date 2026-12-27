@@ -43,6 +43,19 @@ The guard protects against mistakes and careless scripts. It does not stop a mal
 
 > **Backup your stock boot image first.** Bootloader must be unlocked. Use at your own risk.
 
+### Check a download
+
+Releases from v3.6.6 on are signed by GitHub and cannot be changed after publishing. With the [GitHub CLI](https://cli.github.com/) you can check that a file was built by this repository and is the one from the release:
+
+```bash
+gh attestation verify <file> --repo maxysoft/NP2_Kernel
+gh release verify-asset <release tag> <file> --repo maxysoft/NP2_Kernel
+```
+
+This proves where a file comes from, not that it is free of bugs.
+
+### Installed version
+
 To check the installed version, run `cat /proc/version`. Settings can show an older version when SUSFS uname spoofing is set.
 
 ### Try a build before flashing it
