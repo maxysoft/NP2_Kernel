@@ -1,7 +1,17 @@
 # Changelog
 > Updates not listed here are because there wasn't changes on the workflow, only updated upstream.
 
+## v3.6.6 - Clean shutdown with app modules, signed releases (Dec.28 2026)
+
+### Added
+- Releases are signed: GitHub records which commit and workflow built the kernel zip and the manager APK. Published releases can no longer be changed. See "Check a download" in the README.
+
+### Fixed
+- `/data` still could not be unmounted at shutdown or reboot when a module mounts a patched app over an installed one, as Morphe does. SUSFS hid that mount from Android's `init`, which has to remove it first. `init` now sees it; apps, `adb shell` and zygote still do not.
+
 ## v3.6.5 - Fixes from a full kernel check (Dec.27 2026)
+
+Test build without a release.
 
 ### Fixed
 - The partition guard (Baseband-guard) did nothing. It looked for the root names of KernelSU's `su` and Magisk, but SukiSU uses another one. Root apps, modules and `su` shells can now write directly only to `boot`, `vendor_boot`, `dtbo`, `recovery`, `vbmeta*` and a few more; the modem, bootloader and all other partitions are refused, and so are USB drives and loop devices when a tool writes to the device itself. See "Partition guard" in the README.
