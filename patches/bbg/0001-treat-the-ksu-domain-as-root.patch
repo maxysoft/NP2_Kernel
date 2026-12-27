@@ -1,0 +1,44 @@
+Subject: tracing: mark processes of the u:r:ksu:s0 domain as untrusted
+Base: Baseband-guard v1.1 @ d4f7302190b83246266598eb5d59c6b36fa22bdc
+Origin: same idea as Baseband-guard be030b29, plus a retry while the domain is not in the policy yet
+
+diff --git a/tracing/tracing.c b/tracing/tracing.c
+--- a/tracing/tracing.c
++++ b/tracing/tracing.c
+@@ -35,6 +35,8 @@
+ {
+ 	static int su_sid = -1;
+ 	static int magisk_sid = -1;
++	static u32 ksu_sid;
++	u32 sid;
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
+ 	struct task_security_struct *new_selinux_tsec;
+ 	const struct task_security_struct *old_selinux_tsec;
+@@ -70,7 +72,15 @@
+ 		}
+ 	}
+ 
++	// The ksu domain is added after the first execs, so a failed lookup must not be final.
++	if (!ksu_sid && !security_secctx_to_secid("u:r:ksu:s0", strlen("u:r:ksu:s0"), &sid))
++		ksu_sid = sid;
++
+ 	if (unlikely(
++		(ksu_sid && (
++			old_selinux_tsec->sid == ksu_sid || old_selinux_tsec->osid == ksu_sid || // SukiSU
++			new_selinux_tsec->sid == ksu_sid || new_selinux_tsec->osid == ksu_sid)) ||
++
+ 		old_selinux_tsec->sid == su_sid || old_selinux_tsec->osid == su_sid || // kernelsu
+ 		new_selinux_tsec->sid == su_sid || new_selinux_tsec->osid == su_sid ||
+ 
+@@ -83,6 +93,11 @@
+ 	}
+ 
+ 	return 0;
++}
++
++void bbg_mark_untrusted(struct cred *cred)
++{
++	bbg_cred(cred)->is_untrusted_process = 1;
+ }
+ 
+ int __maybe_unused bbg_process_setpermissive(void)

@@ -1,0 +1,26 @@
+Subject: app_profile: mark the process as untrusted for Baseband-guard when it gets root
+Base: SukiSU-Nova builtin @ 4bec532dd447e2852aa8932afa768255350c103a, after 0001-0009
+Needs: patches/bbg/0001 when CONFIG_BBG is set
+
+diff --git a/kernel/policy/app_profile.c b/kernel/policy/app_profile.c
+--- a/kernel/policy/app_profile.c
++++ b/kernel/policy/app_profile.c
+@@ -1,3 +1,7 @@
++#ifdef CONFIG_BBG
++extern void bbg_mark_untrusted(struct cred *cred);
++#endif
++
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
+ static struct group_info root_groups = { .usage = REFCOUNT_INIT(2) };
+ #else
+@@ -187,6 +191,10 @@
+ 
+     setup_groups(profile, cred);
+     setup_selinux(profile->selinux_domain, cred);
++#ifdef CONFIG_BBG
++    // The guard's exec hook sees neither root granted without an exec nor a custom SELinux domain.
++    bbg_mark_untrusted(cred);
++#endif
+ 
+     commit_creds(cred);
+ 

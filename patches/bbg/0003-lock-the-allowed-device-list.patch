@@ -1,0 +1,27 @@
+Subject: take a lock when adding to the list of allowed devices
+Base: Baseband-guard v1.1 @ d4f7302190b83246266598eb5d59c6b36fa22bdc
+
+Entries are never freed, so readers need no lock.
+
+diff --git a/baseband_guard.c b/baseband_guard.c
+--- a/baseband_guard.c
++++ b/baseband_guard.c
+@@ -50,6 +50,7 @@
+ 
+ struct allow_node { dev_t dev; struct hlist_node h; };
+ DEFINE_HASHTABLE(allowed_devs, 7);
++static DEFINE_SPINLOCK(allowed_devs_lock);
+ 
+ static bool allow_has(dev_t dev)
+ {
+@@ -66,7 +67,9 @@
+ 	n = kmalloc(sizeof(*n), GFP_ATOMIC);
+ 	if (!n) return;
+ 	n->dev = dev;
+-	hash_add(allowed_devs, &n->h, (u64)dev);
++	spin_lock(&allowed_devs_lock);
++	hash_add_rcu(allowed_devs, &n->h, (u64)dev);
++	spin_unlock(&allowed_devs_lock);
+ 	bb_pr("allow-cache dev %u:%u\n", MAJOR(dev), MINOR(dev));
+ }
+ 

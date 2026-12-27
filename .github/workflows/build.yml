@@ -425,6 +425,10 @@ jobs:
           BBG_REV=d4f7302190b83246266598eb5d59c6b36fa22bdc
           wget -O- "https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/${BBG_REV}/setup.sh" | bash -s "$BBG_TAG"
           test "$(git -C Baseband-guard rev-parse HEAD)" = "$BBG_REV"
+          for patch in "$GITHUB_WORKSPACE"/patches/bbg/*.patch; do
+            echo "Applying $patch"
+            git -C Baseband-guard apply "$patch"
+          done
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
 
       - name: Apply Droidspaces patches
