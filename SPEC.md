@@ -6,7 +6,7 @@ Generic GKI 5.10 kernel build workflow for Nothing Phone 2 (sm8475/waipio), prod
 
 ## §V — Invariants
 
-**V1** — Every build must produce `kernel-<type>-NP2-SukiSU-Nova-<BUILD_DATE>.zip` containing a valid arm64 `Image`. Local builds omit the date suffix (`BUILD_DATE` unset).
+**V1** — Every build must produce `kernel-<type>-NP2-SukiSU-Nova-v<X.Y.Z>-<build date>.zip` containing a valid arm64 `Image`. Local builds omit version and date (`ZIP_NAME` unset).
 
 **V2** — `CONFIG_KSU=y` must always be set. Root is the core feature; a build without it is broken.
 
@@ -104,9 +104,9 @@ After a pin bump, check on the phone that a root write is refused: `su -c 'chmod
 
 ### I.zip-name — output artifact
 
-`kernel-<kernel_type>-NP2-SukiSU-Nova-<BUILD_DATE>.zip`
+`kernel-<kernel_type>-NP2-SukiSU-Nova-v<X.Y.Z>-<build date>.zip`
 
-`BUILD_DATE` is colon-free ISO 8601 UTC (`%Y-%m-%dT%H-%M-%SZ`) — colons are invalid in filenames on FAT/exFAT/NTFS. Set by CI; omitted entirely for local builds.
+The version is the newest heading in `CHANGELOG.md`, the only place it is written; it is also in the release title. The build date is colon-free ISO 8601 UTC (`%Y-%m-%dT%H-%M-%SZ`) — colons are invalid in filenames on FAT/exFAT/NTFS. The "Set zip name" step builds the name before any third-party code runs (V12) and passes it on as `ZIP_NAME`; local builds omit both.
 
 ### I.release-tag — GitHub Release tag format
 
