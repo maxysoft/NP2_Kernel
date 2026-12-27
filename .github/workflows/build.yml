@@ -42,7 +42,7 @@ on:
         type: string
         default: 'gki-android13-5.10'
       extra_patches_dir:
-        description: 'Extra patch directory (repo-local). Default is the LineageOS-only 5.10.275 backport; clear it for any other kernel_repo/kernel_branch'
+        description: 'Extra patch directory (repo-local). Default is the LineageOS-only 5.10.276 backport; clear it for any other kernel_repo/kernel_branch'
         required: false
         type: string
         default: 'patches/lineage-lts'
@@ -250,7 +250,7 @@ jobs:
         run: |
           # Pinned: SUSFS v2.4.0 @ 1bea9e8fb4a6 (2026-11-09). The branch carries no
           # current tag (only 1.4.2-gki-android13-5.10 from 2024), so the SHA is the pin.
-          # Not its head: d480b312+ adds sus_path_uid_filter, which builtin does not dispatch (only Nova's builtin-new does).
+          # Not its head: 58b0b76b+ adds sus_path_uid_filter, which builtin does not dispatch (only Nova's builtin-new does).
           # Full clone, not --depth=1: a shallow clone cannot check out a non-tip commit.
           #
           # Paired with the SukiSU `builtin` pin below, both ways: the kernel-side patch
@@ -263,6 +263,10 @@ jobs:
           git clone -b "$branch" https://gitlab.com/simonpunk/susfs4ksu.git
           if [ "$branch" = "gki-android13-5.10" ]; then
             git -C susfs4ksu checkout 1bea9e8fb4a64920f068e5da43f9751dfe601199
+            for patch in "$GITHUB_WORKSPACE"/patches/susfs/*.patch; do
+              echo "Applying $patch"
+              git -C susfs4ksu apply "$patch"
+            done
           else
             echo "Non-default SUSFS branch '$branch' — no pin available, tracking tip"
           fi
@@ -398,6 +402,12 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* ./fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* ./include/linux/
           susfs_patch="../susfs4ksu/kernel_patches/50_add_susfs_in_${SUSFS_BRANCH}.patch"
+          if [ "$SUSFS_BRANCH" = "gki-android13-5.10" ] && grep -q 'goto out_path;' fs/stat.c; then
+            for patch in "$GITHUB_WORKSPACE"/patches/susfs/stat-out_path/*.patch; do
+              echo "Applying $patch"
+              git -C ../susfs4ksu apply "$patch"
+            done
+          fi
           if [ "$SUSFS_FORCE" = "true" ]; then
             patch -p1 --force < "$susfs_patch" || echo "Continuing despite patch failure"
           else
@@ -534,7 +544,7 @@ jobs:
           name: ${{ needs.manager.outputs.artifact }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: "${{ inputs.kernel_type || 'LineageOS' }}-${{ github.run_number }}"
           name: "NP2 Kernel – ${{ inputs.kernel_type || 'LineageOS' }} #${{ github.run_number }}"

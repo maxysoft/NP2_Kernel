@@ -1,6 +1,28 @@
 # Changelog
 > Updates not listed here are because there wasn't changes on the workflow, only updated upstream.
 
+## v3.6.4 - Crash-log archiver fix (Dec.27 2026)
+
+Same kernel source as v3.6.3, which was a test build without a release.
+
+### Fixed
+- The crash-log archiver deleted each new log at once when 20 were already saved, panic reports included. The phone's clock says 1970 early in boot, so the newest log looked like the oldest. Folders in `/data/adb/pstore` now carry a boot number, for example `boot-00012-19700110-021405`, and the highest number is the newest.
+- To get the new script, flash the zip from the SukiSU manager, or from a recovery that decrypts `/data`.
+
+## v3.6.3 - Linux 5.10.276, SELinux hide and memory leak fixes (Dec.27 2026)
+
+### Changed
+- Kernel updated from 5.10.275 to 5.10.276, Google's `android12-5.10.276_r00` GKI release (`d5c0b800f887`, KMI generation 9). It is a qualified release again, not a branch head as in v3.6.2. The kernel ABI (KMI) is unchanged, so the ROM's vendor modules load as before. 52 CVEs are fixed in built-in code; see `docs/cve-5.10.276.md`.
+- 5.10.276 is the last 5.10 release: kernel.org ended 5.10 support on Dec.1 2026. Later fixes arrive only if Google adds them to its Android kernel.
+- SukiSU `builtin` (`4bec532d`), SUSFS v2.4.0 (`1bea9e8f`) and the manager (v3.0.0-mxy, 35000) stay as they are. Newer SUSFS commits need a SukiSU branch this kernel does not use; with them, hidden paths would show up again for every app.
+- The manager APK is built with Rust 1.101.0 and keeps its version, so the update check does not offer it.
+- `softprops/action-gh-release` updated to v3.1.1, `gradle/actions` to v6.5.0.
+- LZ4 stays at 1.10. Version 1.12.0 (Dec.25 2026) was checked: no fix that this kernel needs and no speed gain for zram were found.
+
+### Fixed
+- SUSFS SELinux hide could treat a normal SELinux type as hidden, and could refuse to hide a second type, when two types fell into the same hash bucket. It now compares the type itself. SUSFS reports crashes from this bug on some devices; none was seen on this phone.
+- The kernel leaked one credential object every time a program started (three SukiSU checks took a reference and never dropped it), so kernel memory use grew slowly with uptime.
+
 ## v3.6.2 - Linux 5.10.275 and an erofs fix (Nov.28 2026)
 
 ### Changed
