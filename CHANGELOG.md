@@ -1,6 +1,14 @@
 # Changelog
 > Updates not listed here are because there wasn't changes on the workflow, only updated upstream.
 
+## v3.6.4 - Crash-log archiver fix (Dec.27 2026)
+
+Same kernel source as v3.6.3, which was a test build without a release.
+
+### Fixed
+- The crash-log archiver deleted each new log at once when 20 were already saved, panic reports included. The phone's clock says 1970 early in boot, so the newest log looked like the oldest. Folders in `/data/adb/pstore` now carry a boot number, for example `boot-00012-19700110-021405`, and the highest number is the newest.
+- To get the new script, flash the zip from the SukiSU manager, or from a recovery that decrypts `/data`.
+
 ## v3.6.3 - Linux 5.10.276, SELinux hide and memory leak fixes (Dec.27 2026)
 
 ### Changed
