@@ -250,7 +250,7 @@ jobs:
         run: |
           # Pinned: SUSFS v2.4.0 @ 1bea9e8fb4a6 (2026-11-09). The branch carries no
           # current tag (only 1.4.2-gki-android13-5.10 from 2024), so the SHA is the pin.
-          # Not its head: d480b312+ adds sus_path_uid_filter, which builtin does not dispatch (only Nova's builtin-new does).
+          # Not its head: 58b0b76b+ adds sus_path_uid_filter, which builtin does not dispatch (only Nova's builtin-new does).
           # Full clone, not --depth=1: a shallow clone cannot check out a non-tip commit.
           #
           # Paired with the SukiSU `builtin` pin below, both ways: the kernel-side patch
@@ -263,6 +263,10 @@ jobs:
           git clone -b "$branch" https://gitlab.com/simonpunk/susfs4ksu.git
           if [ "$branch" = "gki-android13-5.10" ]; then
             git -C susfs4ksu checkout 1bea9e8fb4a64920f068e5da43f9751dfe601199
+            for patch in "$GITHUB_WORKSPACE"/patches/susfs/*.patch; do
+              echo "Applying $patch"
+              git -C susfs4ksu apply "$patch"
+            done
           else
             echo "Non-default SUSFS branch '$branch' — no pin available, tracking tip"
           fi
