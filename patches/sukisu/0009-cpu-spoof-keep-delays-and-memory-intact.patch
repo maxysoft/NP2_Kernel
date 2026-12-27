@@ -1,0 +1,42 @@
+Subject: cpu_spoof: do not shorten udelay() and do not write past elf_hwcap
+Base: SukiSU-Nova builtin @ 4bec532dd447e2852aa8932afa768255350c103a, after 0001-0008
+
+diff --git a/kernel/extension/cpu_spoof.c b/kernel/extension/cpu_spoof.c
+--- a/kernel/extension/cpu_spoof.c
++++ b/kernel/extension/cpu_spoof.c
+@@ -4,7 +4,7 @@
+  *
+  * GET  -> supported=true, value=0 (handler presence is the signal).
+  * SET  -> -EOPNOTSUPP (no sticky bit).
+- * IO   -> MIDR/lpj/hwcap/vDSO rewrite via userspace ksu_set_spoof_cpu_cmd.
++ * IO   -> MIDR/hwcap/vDSO rewrite via userspace ksu_set_spoof_cpu_cmd.
+  *
+  * Forced-by-config is not wired: a force_extension=cpu_spoof:N entry
+  * is rejected with a dmesg warning and clears the forced-pending bit.
+@@ -105,20 +105,17 @@
+     }
+ 
+     if (cmd->cpu_index == 0) {
+-        unsigned long *lpj =
+-            (unsigned long *)find_kernel_symbol_exact("loops_per_jiffy");
+-        if (lpj) {
+-            *lpj = ((unsigned long)cmd->bogomips * 500000) / (100 * HZ);
+-        } else {
+-            pr_warn("ksu: set_spoof_cpu failed to resolve 'loops_per_jiffy'\n");
+-            ++missing;
+-        }
+-
++        // cmd->bogomips is ignored: loops_per_jiffy also sets the length of every udelay().
+         unsigned long *elf_hwcap_bitmap =
+             (unsigned long *)find_kernel_symbol_exact("elf_hwcap");
+         if (elf_hwcap_bitmap) {
++            // On 5.10 elf_hwcap is a single word with HWCAP2 in its upper half.
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 11, 0)
++            *elf_hwcap_bitmap = lower_32_bits(cmd->hwcap) | (unsigned long)cmd->hwcap2 << 32;
++#else
+             elf_hwcap_bitmap[0] = cmd->hwcap;
+             elf_hwcap_bitmap[1] = cmd->hwcap2;
++#endif
+         } else {
+             pr_warn("ksu: set_spoof_cpu failed to resolve 'elf_hwcap'\n");
+             ++missing;
