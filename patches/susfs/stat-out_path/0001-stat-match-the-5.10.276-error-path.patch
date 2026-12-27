@@ -1,0 +1,25 @@
+Subject: 50_ patch: match vfs_statx() of 5.10.276, which leaves through out_path when vfs_getattr() fails
+Base: susfs4ksu gki-android13-5.10 @ 1bea9e8fb4a64920f068e5da43f9751dfe601199
+
+diff --git a/kernel_patches/50_add_susfs_in_gki-android13-5.10.patch b/kernel_patches/50_add_susfs_in_gki-android13-5.10.patch
+index 099992c..b3dff6b 100644
+--- a/kernel_patches/50_add_susfs_in_gki-android13-5.10.patch
++++ b/kernel_patches/50_add_susfs_in_gki-android13-5.10.patch
+@@ -2071,7 +2071,7 @@ index c6a2e1098..911b6ce2b 100644
+  
+  	if (flags & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT | AT_EMPTY_PATH |
+  		      AT_STATX_SYNC_TYPE))
+-@@ -190,12 +254,37 @@ static int vfs_statx(int dfd, const char __user *filename, int flags,
++@@ -190,14 +254,39 @@ static int vfs_statx(int dfd, const char __user *filename, int flags,
+  		lookup_flags |= LOOKUP_EMPTY;
+  
+  retry:
+@@ -2096,6 +2096,8 @@ index c6a2e1098..911b6ce2b 100644
+  		goto out;
+  
+  	error = vfs_getattr(&path, stat, request_mask, flags);
++ 	if (error)
++ 		goto out_path;
+ +#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+ +	if (stat->result_mask & (STATX_SUS_KSTAT_FUSE | STATX_SUS_KSTAT)) {
+ +		stat->result_mask &= ~(STATX_SUS_KSTAT_FUSE | STATX_SUS_KSTAT);
