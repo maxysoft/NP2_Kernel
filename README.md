@@ -18,12 +18,21 @@ The [Releases](https://github.com/maxysoft/NP2_Kernel/releases) include builds c
 
 - **[SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**: Kernel-level root (KernelSU fork)
 - **[SUSFS](https://gitlab.com/simonpunk/susfs4ksu)**: Hide root from banking apps, games, and safety checks
-- **[BaseBandGuard](https://github.com/vc-teahouse/Baseband-guard)**: Prevent apps and modules from modifying critical files
+- **[BaseBandGuard](https://github.com/vc-teahouse/Baseband-guard)**: stops root apps and modules from overwriting partitions such as the modem or bootloader by accident. Working since v3.6.5; see [Partition guard](#partition-guard)
 - **KPM Support**: KPM modules via [KernelPatch by SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU_KernelPatch_patch). Not working in v3.3.0, see the warning above
 - **LZ4 1.10**: newer LZ4 library for zram and erofs, from [arter97's Nothing Phone 2 kernel](https://github.com/arter97/android_kernel_nothing_sm8475). See `SPEC.md` §R
-- **Lazy RCU** (on by default, `rcu_lazy` workflow input): the kernel batches deferred frees so idle CPUs wake less often. See `SPEC.md` §R
+- **TCP BBR**: used by default for uploads since v3.6.5
+- **Lazy RCU** (off by default, `rcu_lazy` workflow input): has no effect on this phone, because its bootloader turns it off. See `SPEC.md` §R
 - **Linux 5.10.276** (LineageOS build only): upstream LTS fixes from Google's `android12-5.10.276_r00` GKI release, merged onto LineageOS's 5.10.246 kernel. 5.10.276 is the last 5.10 release. See `SPEC.md` §L
 - **Crash-log archiver**: keeps the kernel and Android logs of the last 20 boots in `/data/adb/pstore`, so you can read why the phone crashed or rebooted after the next good boot. See [Crash logs](#crash-logs)
+
+## Partition guard
+
+Programs that run with root (root apps, modules and `su` shells) can write directly only to these partitions: `boot`, `init_boot`, `vendor_boot`, `dtbo`, `recovery`, `vbmeta*`, `userdata`, `metadata`, `cache` and `misc`. Flashing a kernel from a root app keeps working. zram also stays writable.
+
+Every other block device is refused with `Operation not permitted`: modem, bootloader, `persist`, `super`, and also SD cards, USB drives and loop devices when a tool writes to the device itself. Files on a mounted partition or USB drive are not affected, and reading (for example for a backup) always works. To write to a refused partition, use fastboot or a zip in recovery. Each refusal is in `dmesg` as `baseband_guard: deny`.
+
+The guard protects against mistakes and careless scripts. It does not stop a malicious program that already has root.
 
 ## Install
 
