@@ -1,13 +1,13 @@
 # Changelog
 > Updates not listed here are because there wasn't changes on the workflow, only updated upstream.
 
-## v3.6.6 - Clean shutdown with app modules, signed releases (Dec.28 2026)
+## v3.6.6 - No shutdown timeout with app modules, signed releases (Dec.28 2026)
 
 ### Added
 - Releases are signed: GitHub records which commit and workflow built the kernel zip and the manager APK. Published releases can no longer be changed. See "Check a download" in the README.
 
 ### Fixed
-- `/data` still could not be unmounted at shutdown or reboot when a module mounts a patched app over an installed one, as Morphe does. SUSFS hid that mount from Android's `init`, which has to remove it first. `init` now sees it; apps, `adb shell` and zygote still do not.
+- `/data` still could not be unmounted at shutdown or reboot when a module mounts a patched app over an installed one, as Morphe does. SUSFS hid that mount from Android's `init`, which has to remove it first. `init` now sees it; apps, `adb shell` and zygote still do not. As in v3.6.5, files that modules mount over `/system` keep the file system open until the reboot; Android writes everything to storage before that.
 
 ## v3.6.5 - Fixes from a full kernel check (Dec.27 2026)
 
