@@ -413,6 +413,12 @@ jobs:
           else
             patch -p1 < "$susfs_patch"
           fi
+          if [ "$SUSFS_BRANCH" = "gki-android13-5.10" ]; then
+            for patch in "$GITHUB_WORKSPACE"/patches/susfs/kernel/*.patch; do
+              echo "Applying $patch"
+              patch -p1 < "$patch"
+            done
+          fi
 
       - name: Apply BBG patches
         if: ${{ inputs.bbg_support == true }}
