@@ -1,0 +1,15 @@
+Subject: proc: show hidden mounts to init, so that it can unmount /data
+Base: susfs4ksu gki-android13-5.10 @ 1bea9e8fb4a64920f068e5da43f9751dfe601199, after the 50_ patch
+
+diff --git a/fs/proc_namespace.c b/fs/proc_namespace.c
+--- a/fs/proc_namespace.c
++++ b/fs/proc_namespace.c
+@@ -467,7 +467,7 @@
+ {
+ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 	if (static_branch_likely(&susfs_is_hide_sus_mnts_for_non_su_procs_enabled)) {
+-		if (likely(!susfs_is_current_ksu_domain()))
++		if (likely(!susfs_is_current_ksu_domain() && !is_global_init(current)))
+ 			return mounts_open_common(inode, file, susfs_show_vfsmnt);
+ 	}
+ #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT

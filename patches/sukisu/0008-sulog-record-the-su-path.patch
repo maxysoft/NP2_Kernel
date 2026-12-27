@@ -1,0 +1,52 @@
+Subject: sulog: record the file name and the calling uid of su calls, and do not leak the event when argv is empty
+Base: SukiSU-Nova builtin @ 4bec532dd447e2852aa8932afa768255350c103a, after 0001-0007
+
+diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
+--- a/kernel/feature/sucompat.c
++++ b/kernel/feature/sucompat.c
+@@ -139,20 +139,19 @@
+         return -EINVAL;
+     }
+ 
++    pending_sucompat = ksu_sulog_capture_sucompat(filename->name, (struct user_arg_ptr*)argv_user, GFP_KERNEL);
++
+     ret = escape_with_root_profile();
++    ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
+ 
+     pr_info("ksu_handle_execveat_sucompat: su->ksud!\n");
+     memcpy((void *)filename->name, ksud_path, sizeof(ksud_path));
+-
+-    pending_sucompat = ksu_sulog_capture_sucompat(filename->name, (struct user_arg_ptr*)argv_user, GFP_KERNEL);
+ 
+     const char __user *argv_user_ptr = get_user_arg_ptr(*((struct user_arg_ptr*)argv_user), 0);
+     if (!argv_user_ptr || IS_ERR(argv_user_ptr)) {
+         pr_err("!argv_user_ptr || IS_ERR(argv_user_ptr)\n");
+         return -EINVAL;
+     }
+-
+-    ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
+ 
+     if (ret) {
+         pr_err("escape_with_root_profile() failed: %d\n", ret);
+diff --git a/kernel/sulog/event.c b/kernel/sulog/event.c
+--- a/kernel/sulog/event.c
++++ b/kernel/sulog/event.c
+@@ -101,16 +101,8 @@
+     if (!filename)
+         return ksu_sulog_copy_empty_string(dst);
+ 
+-    ret = strncpy(dst, filename, dst_len);
+-    if (ret <= 0)
+-        return ksu_sulog_copy_empty_string(dst);
+-
+-    if (ret >= dst_len) {
+-        dst[dst_len - 1] = '\0';
+-        return dst_len;
+-    }
+-
+-    return ret + 1;
++    ret = strscpy(dst, filename, dst_len);
++    return ret < 0 ? dst_len : ret + 1;
+ }
+ 
+ static __u32 ksu_sulog_flatten_argv(struct user_arg_ptr *argv_user, char *dst, __u32 dst_len)

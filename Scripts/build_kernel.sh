@@ -119,9 +119,11 @@ if [ "${RCU_LAZY_SUPPORT:-false}" = "true" ]; then
   echo "CONFIG_CMDLINE=\"${cmdline:+${cmdline} }rcu_nocbs=0-7\"" >> "${EXTRA_CFG}"
 fi
 
-# TCP BBR congestion control
+# TCP BBR congestion control. Without TCP_CONG_ADVANCED Kconfig drops both BBR symbols.
+echo "CONFIG_TCP_CONG_ADVANCED=y" >> "${EXTRA_CFG}"
 echo "CONFIG_TCP_CONG_BBR=y" >> "${EXTRA_CFG}"
-echo 'CONFIG_DEFAULT_TCP_CONG="bbr"' >> "${EXTRA_CFG}"
+echo "CONFIG_DEFAULT_BBR=y" >> "${EXTRA_CFG}"
+for sym in BIC WESTWOOD HTCP; do echo "# CONFIG_TCP_CONG_${sym} is not set" >> "${EXTRA_CFG}"; done
 
 # ZRAM default compressor (takes effect on arter97; silent no-op on GKI ACK 5.10 targets)
 echo "CONFIG_ZRAM_DEF_COMP_ZSTD=y" >> "${EXTRA_CFG}"
@@ -146,7 +148,7 @@ make ${MAKE_ARGS} olddefconfig
 # olddefconfig silently discards any symbol the Kconfig tree does not declare. That is
 # how CONFIG_KSU_SUSFS was dropped for months while the build stayed green and the
 # release notes still said "SUSFS: true". Fail the build instead.
-required=("CONFIG_KSU")
+required=("CONFIG_KSU" "CONFIG_TCP_CONG_BBR" "CONFIG_DEFAULT_BBR")
 if [ "${SUSFS_SUPPORT}" = "true" ]; then required+=("CONFIG_KSU_SUSFS" "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER"); fi
 if [ "${KPM_SUPPORT}" = "true" ]; then required+=("CONFIG_KPM"); fi
 if [ "${BBG_SUPPORT}" = "true" ]; then required+=("CONFIG_BBG"); fi

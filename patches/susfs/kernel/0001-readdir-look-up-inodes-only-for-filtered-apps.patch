@@ -1,0 +1,51 @@
+Subject: readdir: skip the inode lookup for callers that see every entry anyway
+Base: susfs4ksu gki-android13-5.10 @ 1bea9e8fb4a64920f068e5da43f9751dfe601199, after the 50_ patch
+
+diff --git a/fs/readdir.c b/fs/readdir.c
+--- a/fs/readdir.c
++++ b/fs/readdir.c
+@@ -169,6 +169,8 @@
+ 		return -EOVERFLOW;
+ 	}
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	if (!susfs_is_current_proc_umounted_app())
++		goto orig_flow;
+ 	inode = ilookup(buf->sb, ino);
+ 	if (!inode) {
+ 		goto orig_flow;
+@@ -276,6 +278,8 @@
+ 	if (prev_reclen && signal_pending(current))
+ 		return -EINTR;
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	if (!susfs_is_current_proc_umounted_app())
++		goto orig_flow;
+ 	inode = ilookup(buf->sb, ino);
+ 	if (!inode) {
+ 		goto orig_flow;
+@@ -379,6 +383,8 @@
+ 	if (prev_reclen && signal_pending(current))
+ 		return -EINTR;
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	if (!susfs_is_current_proc_umounted_app())
++		goto orig_flow;
+ 	inode = ilookup(buf->sb, ino);
+ 	if (!inode) {
+ 		goto orig_flow;
+@@ -490,6 +496,8 @@
+ 		return -EOVERFLOW;
+ 	}
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	if (!susfs_is_current_proc_umounted_app())
++		goto orig_flow;
+ 	inode = ilookup(buf->sb, ino);
+ 	if (!inode) {
+ 		goto orig_flow;
+@@ -591,6 +599,8 @@
+ 	if (prev_reclen && signal_pending(current))
+ 		return -EINTR;
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
++	if (!susfs_is_current_proc_umounted_app())
++		goto orig_flow;
+ 	inode = ilookup(buf->sb, ino);
+ 	if (!inode) {
+ 		goto orig_flow;

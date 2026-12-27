@@ -1,6 +1,32 @@
 # Changelog
 > Updates not listed here are because there wasn't changes on the workflow, only updated upstream.
 
+## v3.6.6 - No shutdown timeout with app modules, signed releases (Dec.28 2026)
+
+### Added
+- Releases are signed: GitHub records which commit and workflow built the kernel zip and the manager APK. Published releases can no longer be changed. See "Check a download" in the README.
+- The file name of the kernel zip and the release title contain the version.
+
+### Fixed
+- `/data` still could not be unmounted at shutdown or reboot when a module mounts a patched app over an installed one, as Morphe does. SUSFS hid that mount from Android's `init`, which has to remove it first. `init` now sees it; apps, `adb shell` and zygote still do not. As in v3.6.5, files that modules mount over `/system` keep the file system open until the reboot; Android writes everything to storage before that.
+
+## v3.6.5 - Fixes from a full kernel check (Dec.27 2026)
+
+Test build without a release.
+
+### Fixed
+- The partition guard (Baseband-guard) did nothing. It looked for the root names of KernelSU's `su` and Magisk, but SukiSU uses another one. Root apps, modules and `su` shells can now write directly only to `boot`, `vendor_boot`, `dtbo`, `recovery`, `vbmeta*` and a few more; the modem, bootloader and all other partitions are refused, and so are USB drives and loop devices when a tool writes to the device itself. See "Partition guard" in the README.
+- The guard could crash the phone, or freeze a program for good, when a symbolic link was renamed.
+- Using `su` in a terminal damaged an internal object that all programs share. A program that then opened such an object through `/proc` could crash the phone.
+- `/data` could not be unmounted at shutdown or reboot, because a file watcher held it. Android then waited, killed every process and tried again in vain. Files that modules mount over `/system` still keep its file system open until the reboot; Android writes everything to storage before that, as it did until now.
+- The root log now shows which file was started through `su` and which app did it. The name was always empty and the user id always 0.
+- TCP BBR was announced but never built in. It is now included and used by default.
+- The CPU spoof extension no longer shortens the kernel's short delays or overwrites a neighbouring variable. It no longer changes the BogoMIPS value.
+
+### Changed
+- Listing a directory no longer costs an extra lookup per file for programs that see every file anyway.
+- Lazy RCU is off by default. It never had an effect on this phone, because the bootloader passes `rcupdate.rcu_expedited=1`.
+
 ## v3.6.4 - Crash-log archiver fix (Dec.27 2026)
 
 Same kernel source as v3.6.3, which was a test build without a release.

@@ -62,10 +62,10 @@ on:
         type: boolean
         default: false
       rcu_lazy:
-        description: 'Enable lazy RCU (patches/rcu-lazy, CONFIG_RCU_LAZY, rcu_nocbs=0-7)'
+        description: 'Enable lazy RCU (patches/rcu-lazy, CONFIG_RCU_LAZY, rcu_nocbs=0-7). No effect on the Phone 2: its bootloader passes rcu_expedited=1'
         required: false
         type: boolean
-        default: true
+        default: false
       kernel_type:
         description: 'Kernel type identifier (arter97, NothingOSS, LineageOS)'
         required: false
@@ -123,7 +123,7 @@ on:
       rcu_lazy:
         required: false
         type: boolean
-        default: true
+        default: false
       kernel_type:
         required: false
         type: string
@@ -138,7 +138,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
-      build_date: ${{ steps.date.outputs.build_date }}
+      zip: ${{ steps.name.outputs.zip }}
+      version: ${{ steps.name.outputs.version }}
       manager: ${{ steps.manager.outputs.manager }}
       manager_tag: ${{ steps.manager.outputs.tag }}
     env:
@@ -176,13 +177,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set build date
+      - name: Set zip name
         # Colon-free ISO 8601 (UTC) — colons are invalid in filenames on FAT/exFAT/NTFS
-        id: date
+        id: name
+        env:
+          KERNEL_TYPE: ${{ inputs.kernel_type || 'LineageOS' }}
         run: |
-          d=$(date -u +'%Y-%m-%dT%H-%M-%SZ')
-          echo "BUILD_DATE=$d" >> "$GITHUB_ENV"
-          echo "build_date=$d" >> "$GITHUB_OUTPUT"
+          version=$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | cut -c4-) || echo "::warning::CHANGELOG.md has no version heading"
+          zip="kernel-$KERNEL_TYPE-NP2-SukiSU-Nova${version:+-$version}-$(date -u +'%Y-%m-%dT%H-%M-%SZ')"
+          echo "ZIP_NAME=$zip" >> "$GITHUB_ENV"
+          printf 'zip=%s\nversion=%s\n' "$zip" "$version" >> "$GITHUB_OUTPUT"
 
       - name: Configure ccache
         run: |
@@ -413,6 +417,12 @@ jobs:
           else
             patch -p1 < "$susfs_patch"
           fi
+          if [ "$SUSFS_BRANCH" = "gki-android13-5.10" ]; then
+            for patch in "$GITHUB_WORKSPACE"/patches/susfs/kernel/*.patch; do
+              echo "Applying $patch"
+              patch -p1 < "$patch"
+            done
+          fi
 
       - name: Apply BBG patches
         if: ${{ inputs.bbg_support == true }}
@@ -425,6 +435,10 @@ jobs:
           BBG_REV=d4f7302190b83246266598eb5d59c6b36fa22bdc
           wget -O- "https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/${BBG_REV}/setup.sh" | bash -s "$BBG_TAG"
           test "$(git -C Baseband-guard rev-parse HEAD)" = "$BBG_REV"
+          for patch in "$GITHUB_WORKSPACE"/patches/bbg/*.patch; do
+            echo "Applying $patch"
+            git -C Baseband-guard apply "$patch"
+          done
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
 
       - name: Apply Droidspaces patches
@@ -477,15 +491,13 @@ jobs:
         run: ccache -s || true
 
       - name: Package AnyKernel3
-        env:
-          KERNEL_TYPE: ${{ inputs.kernel_type || 'LineageOS' }}
         run: Scripts/package_anykernel.sh
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kernel-${{ inputs.kernel_type || 'LineageOS' }}-NP2-SukiSU-Nova-${{ env.BUILD_DATE }}
-          path: "kernel-${{ inputs.kernel_type || 'LineageOS' }}-NP2-SukiSU-Nova-${{ env.BUILD_DATE }}.zip"
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ env.ZIP_NAME }}.zip
           retention-days: 30
 
       - name: Upload .config for debugging
@@ -530,31 +542,40 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
-      ZIP: kernel-${{ inputs.kernel_type || 'LineageOS' }}-NP2-SukiSU-Nova-${{ needs.build.outputs.build_date }}
+      ZIP_NAME: ${{ needs.build.outputs.zip }}
     steps:
       - name: Download kernel zip
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ env.ZIP }}
+          name: ${{ env.ZIP_NAME }}
 
       - name: Download manager APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.manager.outputs.artifact }}
 
+      - name: Sign the build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ env.ZIP_NAME }}.zip
+            ${{ needs.manager.outputs.artifact }}.apk
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: "${{ inputs.kernel_type || 'LineageOS' }}-${{ github.run_number }}"
-          name: "NP2 Kernel – ${{ inputs.kernel_type || 'LineageOS' }} #${{ github.run_number }}"
+          name: "NP2 Kernel ${{ needs.build.outputs.version }} – ${{ inputs.kernel_type || 'LineageOS' }} #${{ github.run_number }}"
           body: |
             **Kernel type:** ${{ inputs.kernel_type || 'LineageOS' }}
             **Branch:** ${{ inputs.kernel_branch || 'lineage-23.2' }}
             **KPM:** ${{ inputs.kpm_support }}  **SUSFS:** ${{ inputs.susfs_support }}  **BBG:** ${{ inputs.bbg_support }}  **Droidspaces:** ${{ inputs.droidspaces_support }}  **Lazy RCU:** ${{ inputs.rcu_lazy && !contains(inputs.kernel_repo || '', 'arter97/android_kernel_nothing_sm8475') }}
             **Manager:** `${{ needs.manager.outputs.artifact }}.apk`, attached below: SukiSU Nova ${{ needs.build.outputs.manager }} built from source and signed with this project's key — install exactly this manager version. The kernel accepts no other manager APK. Uninstall the official SukiSU Nova app first: Android does not install over an app signed with another key.
           files: |
-            ${{ env.ZIP }}.zip
+            ${{ env.ZIP_NAME }}.zip
             ${{ needs.manager.outputs.artifact }}.apk
             ${{ needs.manager.outputs.artifact }}.apk.sha256
           draft: false

@@ -1,0 +1,46 @@
+Subject: fdwrapper: give each wrapped terminal its own inode on kernels before 5.16
+Base: SukiSU-Nova builtin @ 4bec532dd447e2852aa8932afa768255350c103a, after 0001-0005
+
+diff --git a/kernel/infra/file_wrapper.c b/kernel/infra/file_wrapper.c
+--- a/kernel/infra/file_wrapper.c
++++ b/kernel/infra/file_wrapper.c
+@@ -441,7 +441,38 @@
+ #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0)
+ #define ksu_anon_inode_create_getfile_compat anon_inode_getfile_secure
+ #else
+-#define ksu_anon_inode_create_getfile_compat(a, b, c, d, e) anon_inode_getfile(a, b, c, d)
++// anon_inode_getfile() returns the one inode that every eventfd, epoll and similar fd shares, and
++// ksu_install_file_wrapper() rewrites its i_mode and i_fop. The wrapper needs an inode of its own.
++static struct file *ksu_anon_inode_create_getfile_compat(const char *name, const struct file_operations *fops,
++                                                         void *priv, int flags, const struct inode *context_inode)
++{
++    static const struct file_operations empty_fops;
++    struct file *shared, *file;
++    struct inode *inode;
++
++    // The anon_inodefs mount is private to fs/anon_inodes.c, so borrow it from a throwaway file.
++    shared = anon_inode_getfile(name, &empty_fops, NULL, O_RDONLY);
++    if (IS_ERR(shared))
++        return shared;
++
++    inode = alloc_anon_inode(file_inode(shared)->i_sb);
++    if (IS_ERR(inode)) {
++        file = ERR_CAST(inode);
++        goto out;
++    }
++
++    file = alloc_file_pseudo(inode, shared->f_path.mnt, name, flags & (O_ACCMODE | O_NONBLOCK), fops_get(fops));
++    if (IS_ERR(file)) {
++        fops_put(fops);
++        iput(inode);
++        goto out;
++    }
++    file->private_data = priv;
++
++out:
++    fput(shared);
++    return file;
++}
+ #endif
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(6, 7, 0) && defined(MODULE)
