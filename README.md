@@ -54,7 +54,7 @@ The zip installs a small script, `/data/adb/post-fs-data.d/pstore-archive.sh`. K
 - `pmsg-ramoops-0`: Android log of the previous boot
 - `dmesg-ramoops-N`: kernel panic report, only after a panic. The script deletes it from pstore after copying, so each panic is saved once.
 
-Folder names come from the phone's clock early in boot, before Android sets the time, so they often start with `1970`. The newest folder is the last one by name.
+Folders are named `boot-<number>-<date>`. The number goes up with every saved boot, so the highest number is the newest. Ignore the date for sorting: it comes from the phone's clock early in boot, before Android sets the time, and often says `1970`. Folders without `boot-` come from zips older than v3.6.4 and are deleted first.
 
 **Setup**
 
