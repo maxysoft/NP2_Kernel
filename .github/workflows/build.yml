@@ -62,10 +62,10 @@ on:
         type: boolean
         default: false
       rcu_lazy:
-        description: 'Enable lazy RCU (patches/rcu-lazy, CONFIG_RCU_LAZY, rcu_nocbs=0-7)'
+        description: 'Enable lazy RCU (patches/rcu-lazy, CONFIG_RCU_LAZY, rcu_nocbs=0-7). No effect on the Phone 2: its bootloader passes rcu_expedited=1'
         required: false
         type: boolean
-        default: true
+        default: false
       kernel_type:
         description: 'Kernel type identifier (arter97, NothingOSS, LineageOS)'
         required: false
@@ -123,7 +123,7 @@ on:
       rcu_lazy:
         required: false
         type: boolean
-        default: true
+        default: false
       kernel_type:
         required: false
         type: string
