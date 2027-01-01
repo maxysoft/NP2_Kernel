@@ -23,8 +23,8 @@ cp "$patches/zygiskd/Cargo.lock" external/BuiltZygisk/zygiskd/Cargo.lock
 f=manager/build.gradle.kts
 sed -i 's/return major \* 10000 + commitCount - end$/return 35000/' "$f"
 expect "$f" 'return 35000' 1
-sed -i 's/return getGitDescribe()$/return "v3.0.0-mxy"/' "$f"
-expect "$f" 'return "v3.0.0-mxy"' 1
+sed -i 's/return getGitDescribe()$/return "3.0.0-mxy"/' "$f"
+expect "$f" 'return "3.0.0-mxy"' 1
 
 f=userspace/ksud/build.rs
 sed -i 's/cargo:rustc-env=VERSION_CODE={code}/cargo:rustc-env=VERSION_CODE=35000/' "$f"

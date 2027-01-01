@@ -198,8 +198,8 @@ jobs:
           if got != (os.environ['CERT_SIZE'], os.environ['CERT_SHA256']):
               sys.exit('::error::First v2 signer certificate is %s %s, the kernel trusts only %s %s (SPEC V13).' % (got + (os.environ['CERT_SIZE'], os.environ['CERT_SHA256'])))
           EOF
-          if ! grep -qxF "native-code: 'arm64-v8a'" <<<"$badging" || ! grep -q "^package: name='com.sukisu.nova' versionCode='35000' versionName='v3.0.0-mxy' " <<<"$badging"; then
-            echo "::error::APK identity is not com.sukisu.nova 35000 v3.0.0-mxy arm64-v8a only (SPEC V15)."
+          if ! grep -qxF "native-code: 'arm64-v8a'" <<<"$badging" || ! grep -q "^package: name='com.sukisu.nova' versionCode='35000' versionName='3.0.0-mxy' " <<<"$badging"; then
+            echo "::error::APK identity is not com.sukisu.nova 35000 3.0.0-mxy arm64-v8a only (SPEC V15)."
             grep -E '^(package|native-code):' <<<"$badging"
             exit 1
           fi
