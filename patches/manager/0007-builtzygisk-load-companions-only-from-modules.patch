@@ -1,0 +1,22 @@
+diff --git a/external/BuiltZygisk/zygiskd/src/zygiskd.rs b/external/BuiltZygisk/zygiskd/src/zygiskd.rs
+index 26f164f..090d645 100644
+--- a/external/BuiltZygisk/zygiskd/src/zygiskd.rs
++++ b/external/BuiltZygisk/zygiskd/src/zygiskd.rs
+@@ -718,7 +718,16 @@ fn handle_request_companion_socket(stream: &mut UnixStream, context: &AppContext
+ }
+ 
+ fn handle_request_zn_companion_socket(stream: &mut UnixStream, context: &AppContext) -> Result<()> {
+-    let lib_path = PathBuf::from(stream.read_string()?);
++    let requested = stream.read_string()?;
++    // The library runs as root, and only root can write to the modules directory.
++    let Some(lib_path) = fs::canonicalize(&requested)
++        .ok()
++        .filter(|path| path.starts_with(constants::PATH_MODULES_DIR))
++    else {
++        warn!("ZN companion refused for `{}`", requested);
++        stream.write_u8(0)?;
++        return Ok(());
++    };
+ 
+     let mut table = context.zn_companions.lock().unwrap();
+ 
