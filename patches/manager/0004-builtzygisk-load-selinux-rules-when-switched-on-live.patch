@@ -1,0 +1,12 @@
+diff --git a/userspace/ksud/src/builtin_zygisk.rs b/userspace/ksud/src/builtin_zygisk.rs
+index 81ac9e9..c60c604 100644
+--- a/userspace/ksud/src/builtin_zygisk.rs
++++ b/userspace/ksud/src/builtin_zygisk.rs
+@@ -1239,6 +1239,7 @@ fn start_provider(dir: &Path) -> Result<&'static str> {
+ 
+ /// Start our monitor and daemon over the zygote the previous implementation left behind.
+ fn start_switched() -> Result<()> {
++    apply_sepolicy()?;
+     bootstrap()?;
+     if !wait_until(monitor_reachable, SWITCH_WAIT_SECS) {
+         bail!("the built-in monitor did not start");
