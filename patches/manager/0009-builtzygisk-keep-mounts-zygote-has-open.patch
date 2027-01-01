@@ -1,0 +1,54 @@
+diff --git a/external/BuiltZygisk/loader/src/injector/module.cpp b/external/BuiltZygisk/loader/src/injector/module.cpp
+index cfe81e7..703d80b 100644
+--- a/external/BuiltZygisk/loader/src/injector/module.cpp
++++ b/external/BuiltZygisk/loader/src/injector/module.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <android/dlext.h>
+ #include <cstring>
++#include <dirent.h>
+ #include <dlfcn.h>
+ #include <fcntl.h>
+ #include <limits.h>
+@@ -570,12 +571,41 @@ void ZygiskContext::nativeForkSystemServer_post() {
+     fork_post();
+ }
+ 
++// Zygote reopens its files by path in every child it forks and aborts the child when one is gone.
++static bool has_open_file_below(const std::vector<mount_info> &traces) {
++    DIR *dir = opendir("/proc/self/fd");
++    if (dir == nullptr) {
++        PLOGE("open /proc/self/fd");
++        return true;
++    }
++
++    bool found = false;
++    while (dirent *entry = found ? nullptr : readdir(dir)) {
++        char path[PATH_MAX];
++        ssize_t len = readlinkat(dirfd(dir), entry->d_name, path, sizeof(path));
++        if (len <= 0) continue;
++
++        std::string_view file(path, static_cast<size_t>(len));
++        found = std::any_of(traces.begin(), traces.end(), [&](const mount_info &trace) {
++            return file.starts_with(trace.target) &&
++                   (file.size() == trace.target.size() || file[trace.target.size()] == '/');
++        });
++    }
++    closedir(dir);
++    return found;
++}
++
+ bool abort_zygote_unmount(const std::vector<mount_info> &traces, uint32_t info_flags) {
+     if (traces.empty()) {
+         LOGV("abort unmounting zygote with an empty trace list");
+         return true;
+     }
+ 
++    if (has_open_file_below(traces)) {
++        LOGV("abort unmounting zygote: it has files open below a module mount");
++        return true;
++    }
++
+     // Font overlay modules may mount files that the framework needs during early boot.
+     // Detaching them from zygote can cause crashes; fall back to per-process setns instead.
+     bool has_font_overlay = std::any_of(traces.begin(), traces.end(), [](const mount_info &trace) {

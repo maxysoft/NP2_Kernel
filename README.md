@@ -68,6 +68,8 @@ The manager APK from v3.6.7 on contains a working built-in Zygisk, so no separat
 
 To check it, run `adb shell su -c /data/adb/ksud zygisk status`. It must show `"fully_active":true`.
 
+If the phone hangs at "Phone is starting..." after turning it on, run `adb shell su -c /data/adb/ksud zygisk off`, then `adb reboot`.
+
 ### Try a build before flashing it
 
 Recovery on the Phone (2) boots the kernel from the `boot` partition, so a kernel that does not boot also breaks recovery. To test a build without writing anything, put the kernel in a copy of your current boot image (for example with `magiskboot`), then run `fastboot boot test-boot.img` from the bootloader. It boots once from RAM; the next reboot uses the flashed kernel again.

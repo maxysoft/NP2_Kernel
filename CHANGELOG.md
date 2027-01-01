@@ -8,6 +8,7 @@ The kernel is the same as in v3.6.6. Only the manager APK changed.
 ### Fixed
 - "Built-in Zygisk" in the SukiSU manager did not start, and the option turned itself off after a few seconds. Our manager APK was built without the Zygisk files. They are now built from source and included.
 - Turning it on in a running system did not load its SELinux rules, so it would still have failed until a reboot.
+- With built-in Zygisk on, the phone hung at "Phone is starting..." when a module adds files to `/product/overlay`, as the Vanadium WebView module does. Zygisk hid these files from a system process that still needed them, so no app could start.
 - A Zygisk module that crashes Android at every start no longer causes an endless boot loop: after 5 quick restarts Zygisk stays off until the next reboot. Safe mode now turns built-in Zygisk off for that boot too.
 - A module that needs a newer Zygisk version is skipped instead of crashing every app.
 - The Zygisk daemon runs helper libraries as root only from installed modules.
