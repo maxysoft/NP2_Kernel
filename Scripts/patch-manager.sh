@@ -18,6 +18,7 @@ for p in "$patches"/*.patch; do
   git apply --check "$p"
   git apply "$p"
 done
+cp "$patches/zygiskd/Cargo.lock" external/BuiltZygisk/zygiskd/Cargo.lock
 
 f=manager/build.gradle.kts
 sed -i 's/return major \* 10000 + commitCount - end$/return 35000/' "$f"

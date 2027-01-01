@@ -32,6 +32,9 @@ jobs:
       NOVA_TAG: v3.0.0
       NOVA_REV: c60f21b9e00e35e898f8d21e0612465b76b9beec
       NDK_VERSION: 29.0.14206865
+      ZYGISK_NDK_VERSION: 27.2.12479018
+      ZYGISK_CMAKE_VERSION: 4.1.2
+      CARGO_NDK_VERSION: 4.1.2
       RUST_VERSION: 1.101.0
       KPTOOLS_SHA256: 3129cafd6fd0d9fdd6375b1b760c215cd11f94b3ce6eb13dc437a04d24d99244
       KPIMG_SHA256: ab020f31ca1c058603917e46d8a6691fbce0dd5cdc135a9cd8dc780e89472716
@@ -45,6 +48,7 @@ jobs:
         run: |
           git clone --depth=1 --branch "$NOVA_TAG" https://github.com/SukiSU-Nova/SukiSU-Nova.git nova
           test "$(git -C nova rev-parse HEAD)" = "$NOVA_REV"
+          git -C nova submodule update --init --recursive external/BuiltZygisk
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -60,11 +64,25 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "build-tools;$BUILD_TOOLS" "platforms;android-37.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "ndk;$ZYGISK_NDK_VERSION" "cmake;$ZYGISK_CMAKE_VERSION" "build-tools;$BUILD_TOOLS" "platforms;android-37.0"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Setup Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-linux-android
+
+      - name: Build built-in Zygisk
+        working-directory: nova/external/BuiltZygisk
+        run: |
+          export RUSTUP_TOOLCHAIN=$RUST_VERSION
+          cargo install cargo-ndk --locked --version "$CARGO_NDK_VERSION"
+          ./gradlew --no-daemon zipRelease
+          unzip -q module/build/outputs/release/NyaZygisk-v*-release.zip -d out
+          assets=$GITHUB_WORKSPACE/nova/userspace/ksud/bin/aarch64
+          cp out/bin/arm64-v8a/zygiskd "$assets/zygiskd"
+          cp out/lib/arm64-v8a/libzygisk_ptrace.so "$assets/zygisk-ptrace"
+          cp out/lib/arm64-v8a/libzygisk.so "$assets/libzygisk.so"
+          cp out/module.prop "$assets/zygisk-module.prop"
+          cp module/src/sepolicy.rule "$assets/zygisk-sepolicy.rule"
 
       - name: Build ksud
         working-directory: nova
