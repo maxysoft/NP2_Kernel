@@ -1,5 +1,5 @@
 diff --git a/external/BuiltZygisk/loader/src/injector/module.cpp b/external/BuiltZygisk/loader/src/injector/module.cpp
-index cfe81e7..703d80b 100644
+index b53b458..c963ef2 100644
 --- a/external/BuiltZygisk/loader/src/injector/module.cpp
 +++ b/external/BuiltZygisk/loader/src/injector/module.cpp
 @@ -2,6 +2,7 @@
@@ -10,8 +10,8 @@ index cfe81e7..703d80b 100644
  #include <dlfcn.h>
  #include <fcntl.h>
  #include <limits.h>
-@@ -570,12 +571,41 @@ void ZygiskContext::nativeForkSystemServer_post() {
-     fork_post();
+@@ -458,6 +459,30 @@ void ZygiskContext::run_modules_post() {
+     }
  }
  
 +// Zygote reopens its files by path in every child it forks and aborts the child when one is gone.
@@ -38,14 +38,29 @@ index cfe81e7..703d80b 100644
 +    return found;
 +}
 +
- bool abort_zygote_unmount(const std::vector<mount_info> &traces, uint32_t info_flags) {
-     if (traces.empty()) {
-         LOGV("abort unmounting zygote with an empty trace list");
+ void ZygiskContext::app_specialize_pre() {
+     uid_t uid = args.app->uid;
+     bool is_isolated_aid = uid >= AID_ISOLATED_START && uid <= AID_ISOLATED_END;
+@@ -501,6 +526,13 @@ void ZygiskContext::app_specialize_pre() {
+ 
+     flags |= APP_SPECIALIZE;
+     if (!skip_zygiskd) run_modules_pre();
++
++    // The WebView and app zygotes inherit these files and fork too.
++    if (args.app->is_child_zygote && *args.app->is_child_zygote &&
++        has_open_file_below(g_hook->zygote_traces)) {
++        LOGI("[%s] keeps module mounts: files open below them", process);
++        flags &= ~DO_REVERT_UNMOUNT;
++    }
+ }
+ 
+ void ZygiskContext::app_specialize_post() {
+@@ -581,6 +613,11 @@ bool abort_zygote_unmount(const std::vector<mount_info> &traces, uint32_t info_f
          return true;
      }
  
 +    if (has_open_file_below(traces)) {
-+        LOGV("abort unmounting zygote: it has files open below a module mount");
++        LOGI("zygote keeps module mounts: files open below them");
 +        return true;
 +    }
 +
