@@ -1,0 +1,15 @@
+diff --git a/userspace/ksud/src/init_event.rs b/userspace/ksud/src/init_event.rs
+index 6b2a1b7..724c2bf 100644
+--- a/userspace/ksud/src/init_event.rs
++++ b/userspace/ksud/src/init_event.rs
+@@ -13,6 +13,10 @@ use std::{path::Path, time::Instant};
+ /// Run a built-in Zygisk boot step. A failure is logged, never propagated: a broken
+ /// built-in Zygisk must not abort the module stage.
+ fn builtin_zygisk_step(step: &str, action: impl FnOnce() -> Result<()>) {
++    if is_safe_mode() {
++        warn!("safe mode, skip built-in Zygisk {step}");
++        return;
++    }
+     if let Err(e) = action() {
+         warn!("built-in Zygisk {step} failed: {e}");
+     }
