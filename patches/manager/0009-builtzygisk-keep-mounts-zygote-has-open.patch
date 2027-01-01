@@ -1,0 +1,69 @@
+diff --git a/external/BuiltZygisk/loader/src/injector/module.cpp b/external/BuiltZygisk/loader/src/injector/module.cpp
+index b53b458..c963ef2 100644
+--- a/external/BuiltZygisk/loader/src/injector/module.cpp
++++ b/external/BuiltZygisk/loader/src/injector/module.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <android/dlext.h>
+ #include <cstring>
++#include <dirent.h>
+ #include <dlfcn.h>
+ #include <fcntl.h>
+ #include <limits.h>
+@@ -458,6 +459,30 @@ void ZygiskContext::run_modules_post() {
+     }
+ }
+ 
++// Zygote reopens its files by path in every child it forks and aborts the child when one is gone.
++static bool has_open_file_below(const std::vector<mount_info> &traces) {
++    DIR *dir = opendir("/proc/self/fd");
++    if (dir == nullptr) {
++        PLOGE("open /proc/self/fd");
++        return true;
++    }
++
++    bool found = false;
++    while (dirent *entry = found ? nullptr : readdir(dir)) {
++        char path[PATH_MAX];
++        ssize_t len = readlinkat(dirfd(dir), entry->d_name, path, sizeof(path));
++        if (len <= 0) continue;
++
++        std::string_view file(path, static_cast<size_t>(len));
++        found = std::any_of(traces.begin(), traces.end(), [&](const mount_info &trace) {
++            return file.starts_with(trace.target) &&
++                   (file.size() == trace.target.size() || file[trace.target.size()] == '/');
++        });
++    }
++    closedir(dir);
++    return found;
++}
++
+ void ZygiskContext::app_specialize_pre() {
+     uid_t uid = args.app->uid;
+     bool is_isolated_aid = uid >= AID_ISOLATED_START && uid <= AID_ISOLATED_END;
+@@ -501,6 +526,13 @@ void ZygiskContext::app_specialize_pre() {
+ 
+     flags |= APP_SPECIALIZE;
+     if (!skip_zygiskd) run_modules_pre();
++
++    // The WebView and app zygotes inherit these files and fork too.
++    if (args.app->is_child_zygote && *args.app->is_child_zygote &&
++        has_open_file_below(g_hook->zygote_traces)) {
++        LOGI("[%s] keeps module mounts: files open below them", process);
++        flags &= ~DO_REVERT_UNMOUNT;
++    }
+ }
+ 
+ void ZygiskContext::app_specialize_post() {
+@@ -581,6 +613,11 @@ bool abort_zygote_unmount(const std::vector<mount_info> &traces, uint32_t info_f
+         return true;
+     }
+ 
++    if (has_open_file_below(traces)) {
++        LOGI("zygote keeps module mounts: files open below them");
++        return true;
++    }
++
+     // Font overlay modules may mount files that the framework needs during early boot.
+     // Detaching them from zygote can cause crashes; fall back to per-process setns instead.
+     bool has_font_overlay = std::any_of(traces.begin(), traces.end(), [](const mount_info &trace) {

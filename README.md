@@ -58,6 +58,18 @@ This proves where a file comes from, not that it is free of bugs.
 
 To check the installed version, run `cat /proc/version`. Settings can show an older version when SUSFS uname spoofing is set.
 
+### Built-in Zygisk
+
+The manager APK from v3.6.7 on contains a working built-in Zygisk, so no separate Zygisk module is needed.
+
+1. Uninstall other Zygisk modules such as Zygisk Next, ReZygisk or NeoZygisk. Modules that only use Zygisk, for example LSPosed or Vector, stay.
+2. Reboot the phone. A soft reboot is not enough: parts of the old Zygisk keep running and block the new one.
+3. Open the SukiSU manager and turn on built-in Zygisk, then reboot again.
+
+To check it, run `adb shell su -c /data/adb/ksud zygisk status`. It must show `"fully_active":true`.
+
+If the phone hangs at "Phone is starting..." after turning it on, run `adb shell su -c /data/adb/ksud zygisk off`, then `adb reboot`.
+
 ### Try a build before flashing it
 
 Recovery on the Phone (2) boots the kernel from the `boot` partition, so a kernel that does not boot also breaks recovery. To test a build without writing anything, put the kernel in a copy of your current boot image (for example with `magiskboot`), then run `fastboot boot test-boot.img` from the bootloader. It boots once from RAM; the next reboot uses the flashed kernel again.

@@ -1,0 +1,23 @@
+diff --git a/external/BuiltZygisk/loader/src/injector/module.cpp b/external/BuiltZygisk/loader/src/injector/module.cpp
+index cfe81e7..b53b458 100644
+--- a/external/BuiltZygisk/loader/src/injector/module.cpp
++++ b/external/BuiltZygisk/loader/src/injector/module.cpp
+@@ -399,6 +399,10 @@ void ZygiskContext::run_modules_pre() {
+ 
+     for (auto &m : modules) {
+         m.onLoad(env);
++        if (!m.valid()) {
++            LOGE("module did not register or needs a newer Zygisk API, skipping it");
++            continue;
++        }
+         if (flags & APP_SPECIALIZE) {
+             m.preAppSpecialize(args.app);
+         } else if (flags & SERVER_FORK_AND_SPECIALIZE) {
+@@ -412,6 +416,7 @@ void ZygiskContext::run_modules_post() {
+ 
+     size_t modules_unloaded = 0;
+     for (const auto &m : modules) {
++        if (!m.valid()) continue;
+         if (flags & APP_SPECIALIZE) {
+             m.postAppSpecialize(args.app);
+         } else if (flags & SERVER_FORK_AND_SPECIALIZE) {

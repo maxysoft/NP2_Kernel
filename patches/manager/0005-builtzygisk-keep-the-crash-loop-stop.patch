@@ -1,0 +1,32 @@
+diff --git a/external/BuiltZygisk/loader/src/ptracer/monitor_impl.cpp b/external/BuiltZygisk/loader/src/ptracer/monitor_impl.cpp
+index 6dc598a..2510c22 100644
+--- a/external/BuiltZygisk/loader/src/ptracer/monitor_impl.cpp
++++ b/external/BuiltZygisk/loader/src/ptracer/monitor_impl.cpp
+@@ -305,8 +305,14 @@ void AppMonitor::request_exit() {
+ void AppMonitor::request_rearm() {
+     LOGI("rearm requested");
+ 
++    // ksud rearms at every boot completed, so lifting this stop would restart the crash loop.
++    if (tracing_state_ != TRACING && monitor_stop_reason_ == "zygote crashed") {
++        LOGW("rearm ignored after a zygote crash loop");
++        return;
++    }
++
+     // A rearm asks for injection, so lift a stop the monitor put itself into after a
+-    // crash loop or a daemon that died with the previous root session.
++    // daemon that died with the previous root session.
+     if (tracing_state_ != TRACING) {
+         request_start();
+     }
+diff --git a/external/BuiltZygisk/loader/src/ptracer/zygote_abi.cpp b/external/BuiltZygisk/loader/src/ptracer/zygote_abi.cpp
+index 9991cd0..c593270 100644
+--- a/external/BuiltZygisk/loader/src/ptracer/zygote_abi.cpp
++++ b/external/BuiltZygisk/loader/src/ptracer/zygote_abi.cpp
+@@ -68,7 +68,6 @@ const Status& ZygoteAbiManager::get_status() const { return status_; }
+ 
+ void ZygoteAbiManager::notify_injected() {
+     status_.zygote_injected = true;
+-    counter.count = 0;
+ }
+ 
+ void ZygoteAbiManager::set_daemon_info(std::string_view info) {
